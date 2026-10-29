@@ -24,7 +24,7 @@
 ### 📦 Способы установки
 
 #### Вариант 1. Через нативный Windows MSI-инсталлятор (Рекомендуется)
-1. Дважды кликните по файлу **`CorridorKey2.0_Nuke_Plugin_Setup_v2.0.12.msi`**.
+1. Дважды кликните по файлу **`CorridorKey2.0_Nuke_Plugin_Setup_v2.0.13.msi`**.
 2. В мастере установки выберите желаемую папку (по умолчанию: `%LOCALAPPDATA%\Programs\CorridorKey 2.0`).  
    *(Установка не требует прав администратора).*
 3. В финальном окне мастера оставьте галочку **"Launch CorridorKey 2.0 Setup & Download AI Models now"** и нажмите **Finish**.
@@ -32,7 +32,7 @@
 5. Запустите Foundry Nuke — плагин готов к работе!
 
 #### Вариант 2. Через портативный архив (1-click install.bat)
-1. Распакуйте архив `CorridorKey2.0_Nuke_Plugin_Setup_v2.0.12.zip` в любую папку.
+1. Распакуйте архив `CorridorKey2.0_Nuke_Plugin_Setup_v2.0.13.zip` в любую папку.
 2. Запустите файл **`install.bat`**.
 3. Инсталлятор выполнит все необходимые шаги в фоновом/терминальном режиме.
 
@@ -58,7 +58,7 @@
 Чтобы передать плагин другому композеру или на другую студийную машину:
 1. Запустите скрипт **`package_dist.bat`** (или `python package_dist.py`).
 2. В родительской папке будет создан компактный архив:
-   `CorridorKey2.0_Nuke_Plugin_Setup_v2.0.12.zip`.
+   `CorridorKey2.0_Nuke_Plugin_Setup_v2.0.13.zip`.
    *Скрипт автоматически исключит тяжелые кэши рендеров (`cache/`), временные файлы и репозитории.*
 3. Передайте этот zip-архив коллеге. Коллега распаковывает архив и запускает `install.bat`. Всё остальное скачается и настроится само.
 
@@ -93,14 +93,14 @@ Allows 1-click deployment on any VFX workstation without manual Python environme
 ### 📦 Installation Options
 
 #### Option A: Native Windows MSI Installer (Recommended)
-1. Double-click **`CorridorKey2.0_Nuke_Plugin_Setup_v2.0.12.msi`**.
+1. Double-click **`CorridorKey2.0_Nuke_Plugin_Setup_v2.0.13.msi`**.
 2. Select destination directory (default: `%LOCALAPPDATA%\Programs\CorridorKey 2.0`).  
    *(No administrator rights required).*
 3. On the final wizard screen, keep **"Launch CorridorKey 2.0 Setup & Download AI Models now"** checked and click **Finish**.
 4. The setup window will automatically configure PyTorch CUDA, download the ~5 GB weights, and register the plugin in Nuke.
 
 #### Option B: Portable Archive (1-click install.bat)
-1. Unpack `CorridorKey2.0_Nuke_Plugin_Setup_v2.0.12.zip` into any folder.
+1. Unpack `CorridorKey2.0_Nuke_Plugin_Setup_v2.0.13.zip` into any folder.
 2. Double-click **`install.bat`**.
 3. Follow the terminal prompt to complete the setup.
 
@@ -110,5 +110,5 @@ Allows 1-click deployment on any VFX workstation without manual Python environme
 
 1. Run **`package_dist.bat`** (or `python package_dist.py`).
 2. It generates a clean, ultra-lightweight distribution package:
-   `CorridorKey2.0_Nuke_Plugin_Setup_v2.0.12.zip`.
+   `CorridorKey2.0_Nuke_Plugin_Setup_v2.0.13.zip`.
 3. Send this archive to your colleague. They just unzip and double-click `install.bat`!

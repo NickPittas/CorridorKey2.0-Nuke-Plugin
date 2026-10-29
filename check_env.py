@@ -76,7 +76,21 @@ def run_diagnostics():
         except Exception as e:
             print(f"  [!] {label:<22} FAILED: {e}")
 
-    # 5. Installed Python Versions via py launcher (if available)
+    # 5. FFmpeg Detection
+    print()
+    print("[*] Checking FFmpeg...")
+    import shutil
+    ffmpeg_sys = shutil.which("ffmpeg")
+    if ffmpeg_sys:
+        print(f"  [+] FFmpeg found in PATH: {ffmpeg_sys}")
+    else:
+        try:
+            import imageio_ffmpeg
+            print(f"  [+] FFmpeg available via imageio-ffmpeg: {imageio_ffmpeg.get_ffmpeg_exe()}")
+        except Exception:
+            print("  [-] FFmpeg not detected in PATH (auto-installed into venv via imageio-ffmpeg upon setup).")
+
+    # 6. Installed Python Versions via py launcher (if available)
     print()
     print("[*] Detected System Python Installations (via py launcher):")
     try:

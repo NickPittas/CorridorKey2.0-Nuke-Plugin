@@ -17,7 +17,7 @@ from pathlib import Path
 from legal_files import prepare_legal_files
 
 
-VERSION = "2.0.12"
+VERSION = "2.0.13"
 
 
 EXCLUDE_DIRS = {
@@ -51,6 +51,7 @@ EXCLUDE_FILES = {
     "PROJECT_HANDOFF.md",
     "PUBLISHING_WITH_ANTIGRAVITY.md",
     "RELEASE_NOTES_v2.0.12.md",
+    "RELEASE_NOTES_v2.0.13.md",
 }
 
 

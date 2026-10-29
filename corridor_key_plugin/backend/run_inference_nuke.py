@@ -168,6 +168,22 @@ def save_preview_frame(img_array: np.ndarray, out_path: Path, is_linear: bool = 
     cv2.imwrite(str(out_path), uint8_img, [cv2.IMWRITE_JPEG_QUALITY, 88])
 
 
+def resolve_ffmpeg_binary() -> str:
+    """Find ffmpeg binary via PATH or imageio-ffmpeg fallback."""
+    import shutil
+    bin_path = shutil.which("ffmpeg")
+    if bin_path:
+        return bin_path
+    try:
+        import imageio_ffmpeg
+        exe = imageio_ffmpeg.get_ffmpeg_exe()
+        if exe and Path(exe).exists():
+            return exe
+    except Exception:
+        pass
+    return "ffmpeg"
+
+
 def resolve_input(input_path: str, start_frame: int | None = None, end_frame: int | None = None):
     """
     Resolves input_path (which can be a directory, a sequence pattern like %08d or ####,
@@ -433,7 +449,7 @@ def main():
         else:
             ext = ".mov" if name == "cutout" else ".mp4"
             channels = 4 if name == "cutout" else 3
-            wcfg = WriterConfig()
+            wcfg = WriterConfig(ffmpeg_bin=resolve_ffmpeg_binary())
             writers[name] = ThreadedVideoWriter(
                 str(target_dir / f"{clip_name}_{name}{ext}"),
                 fps, (W_out, H_out), wcfg, channels=channels

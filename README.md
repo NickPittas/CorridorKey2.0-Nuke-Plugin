@@ -17,6 +17,7 @@ Community-built Foundry Nuke integration for [CorridorKey 2.0](https://github.co
 - Automatic creation of result Read nodes in the Nuke graph.
 - CUDA/PyTorch environment setup, dependency installation and model download.
 - Python 3.12 portable fallback when a compatible system Python is unavailable.
+- Portable FFmpeg integration for zero-config MP4 and ProRes MOV preview export.
 - NVIDIA RTX 50-series support through CUDA 12.8 PyTorch builds.
 
 ## Requirements
@@ -35,7 +36,7 @@ Download the latest release from the repository's **Releases** page.
 
 ### MSI — recommended
 
-1. Download `CorridorKey2.0_Nuke_Plugin_Setup_v2.0.12.msi`.
+1. Download `CorridorKey2.0_Nuke_Plugin_Setup_v2.0.13.msi`.
 2. Read and accept the Corridor Key Licence shown by the installer.
 3. Choose an installation directory.
 4. Leave **Launch CorridorKey 2.0 Setup & Download AI Models now** enabled.
@@ -46,7 +47,7 @@ Administrator privileges are not normally required.
 
 ### Portable ZIP
 
-1. Download and extract `CorridorKey2.0_Nuke_Plugin_Setup_v2.0.12.zip`.
+1. Download and extract `CorridorKey2.0_Nuke_Plugin_Setup_v2.0.13.zip`.
 2. Run `install.bat`.
 3. Restart Nuke after setup completes.
 

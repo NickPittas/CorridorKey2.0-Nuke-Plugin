@@ -472,6 +472,20 @@ def install_dependencies(venv_py: Path, corridorkey_dir: Path):
     subprocess.run([str(venv_py), "-m", "pip", "install", "PySide6"], check=True, stdout=subprocess.DEVNULL)
     ok("PySide6 installed.")
 
+    # Install portable FFmpeg (imageio-ffmpeg) for video export support
+    info("Installing portable FFmpeg (imageio-ffmpeg)...")
+    try:
+        subprocess.run([str(venv_py), "-m", "pip", "install", "imageio-ffmpeg"], check=True, stdout=subprocess.DEVNULL)
+        link_ffmpeg_cmd = [
+            str(venv_py),
+            "-c",
+            "import imageio_ffmpeg, shutil, sys; from pathlib import Path; p = Path(imageio_ffmpeg.get_ffmpeg_exe()); dest = Path(sys.executable).parent / ('ffmpeg.exe' if sys.platform == 'win32' else 'ffmpeg'); shutil.copy2(p, dest) if not dest.exists() else None",
+        ]
+        subprocess.run(link_ffmpeg_cmd, check=True, stdout=subprocess.DEVNULL)
+        ok("Portable FFmpeg installed and configured in venv.")
+    except Exception as e:
+        warn(f"Could not auto-configure portable FFmpeg: {e}")
+
 
 # -----------------------------------------------------------------------------
 # Neural Weights Download

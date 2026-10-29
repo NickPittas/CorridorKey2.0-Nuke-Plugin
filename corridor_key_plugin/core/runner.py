@@ -114,6 +114,15 @@ class InferenceWorker(QtCore.QObject):
             if torch_lib.exists():
                 priority_paths.append(str(torch_lib))
 
+            # Prepend imageio-ffmpeg binary location if present
+            try:
+                import imageio_ffmpeg
+                ffmpeg_bin_dir = Path(imageio_ffmpeg.get_ffmpeg_exe()).parent
+                if ffmpeg_bin_dir.exists() and str(ffmpeg_bin_dir) not in priority_paths:
+                    priority_paths.append(str(ffmpeg_bin_dir))
+            except Exception:
+                pass
+
             env["PATH"] = os.pathsep.join(priority_paths + clean_paths)
 
             self._process = subprocess.Popen(

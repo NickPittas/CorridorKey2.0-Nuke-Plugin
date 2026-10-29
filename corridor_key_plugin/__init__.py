@@ -6,7 +6,7 @@ from __future__ import annotations
 import sys
 from typing import Optional
 
-__version__ = "2.0.12"
+__version__ = "2.0.13"
 
 _active_dialog = None
 
