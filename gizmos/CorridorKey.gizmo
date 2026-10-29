@@ -1,0 +1,33 @@
+Gizmo {
+ inputs 2
+ name CorridorKey1
+ tile_color 0x1f5c99ff
+ note_font "Verdana Bold"
+ note_font_color 0xffffffff
+ addUserKnob {20 CorridorKey l "CorridorKey 2.0"}
+ addUserKnob {26 title_label l "" +STARTLINE T "<font size='5' color='#00a2ff'><b>CorridorKey 2.0</b></font><br><font color='#888888'>AI Video Keyer & Matting Studio (Zac Harris & Corridor)</font>"}
+ addUserKnob {26 divider1 l "" +STARTLINE}
+ addUserKnob {22 launch_gui l "  Launch GUI  " +STARTLINE T "import corridor_key_plugin\ncorridor_key_plugin.launch_gui(nuke.thisNode())"}
+ addUserKnob {26 desc_label l "" -STARTLINE T "<font color='#aaaaaa'>Open the interactive Wipe & Settings Studio</font>"}
+ addUserKnob {26 divider2 l "" +STARTLINE}
+ addUserKnob {26 status l "Status:" T "Ready. Connect Source & Hint, then press Launch GUI."}
+}
+Input {
+ inputs 0
+ name Source
+ xpos 0
+ ypos -100
+}
+Input {
+ inputs 0
+ name Hint
+ number 1
+ xpos 150
+ ypos -100
+}
+Output {
+ name Output1
+ xpos 0
+ ypos 100
+}
+end_group
