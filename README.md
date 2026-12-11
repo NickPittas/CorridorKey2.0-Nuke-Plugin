@@ -34,21 +34,30 @@ The installer downloads CorridorKey and its required model files from their orig
 
 ### Linux
 
-Run from the root of this checkout using your normal user account.
+Install from the fork's `main` branch. Choose a permanent, writable folder such as `~/Projects`. The installer registers that folder in `~/.nuke/init.py`, so keep the plugin checkout where you installed it.
+
+#### Clone with Git
 
 ```bash
-./install.sh
+mkdir -p "$HOME/Projects"
+git clone https://github.com/NickPittas/CorridorKey2.0-Nuke-Plugin.git "$HOME/Projects/CorridorKey2.0-Nuke-Plugin"
+cd "$HOME/Projects/CorridorKey2.0-Nuke-Plugin"
+bash install.sh
 ```
+
+#### Download the source ZIP
+
+The fork has no packaged Linux release. Use **Code → Download ZIP** on GitHub, or download the [source ZIP from `main`](https://github.com/NickPittas/CorridorKey2.0-Nuke-Plugin/archive/refs/heads/main.zip). Extract it to a permanent folder such as `~/Projects`, open a terminal in the extracted folder, and run `bash install.sh`.
 
 Setup uses system Python 3.12 with `venv` support or obtains Python 3.12 through `uv`. It creates an isolated CUDA 12.8 environment, downloads the upstream model weights, verifies the runtime, and registers the checkout in `~/.nuke/init.py`. Use a current NVIDIA driver with CUDA 12.8 support. Nuke uses its bundled Qt bindings. Preview video export uses system FFmpeg when available and installs a portable fallback otherwise.
 
-Restart Nuke and open **CorridorKey 2.0** from the Tab menu. Keep the checkout in place after installation. Use `./install.sh --check` to diagnose the system and inference environment. Run `python3 uninstall.py` from the checkout to unregister the plugin.
+After setup, restart Nuke and open **CorridorKey 2.0** from the Tab menu. Use `bash install.sh --check` to diagnose the system and inference environment. Run `python3 uninstall.py` from the checkout to unregister the plugin.
 
 ### Windows
 
-Download the latest Windows release from the upstream repository's **Releases** page.
+Download the latest Windows release from the [upstream Releases page](https://github.com/StricklyOne/CorridorKey2.0-Nuke-Plugin/releases).
 
-### MSI — recommended
+#### MSI
 
 1. Download `CorridorKey2.0_Nuke_Plugin_Setup_v2.0.13.msi`.
 2. Read and accept the Corridor Key Licence shown by the installer.
@@ -59,7 +68,7 @@ Download the latest Windows release from the upstream repository's **Releases** 
 
 Administrator privileges are not normally required.
 
-### Portable ZIP
+#### Portable ZIP
 
 1. Download and extract `CorridorKey2.0_Nuke_Plugin_Setup_v2.0.13.zip`.
 2. Run `install.bat`.
