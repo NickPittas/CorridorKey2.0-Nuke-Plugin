@@ -302,6 +302,9 @@ def export_comp_to_cache(source_node, start_frame: int, end_frame: int,
     cache_dir.mkdir(parents=True, exist_ok=True)
     src_node_name = re.sub(r"[^a-zA-Z0-9_\-]", "_", source_node.name()) if (source_node and hasattr(source_node, "name")) else "stream"
     prefix = f"{src_node_name}_hint_cache" if is_hint else f"{src_node_name}_source_cache"
+    if is_hint:
+        # The model reads every hint frame in the directory in sequence.
+        cache_dir = cache_dir / f"{start_frame}_{end_frame}"
     target_folder = cache_dir / prefix
     target_folder.mkdir(parents=True, exist_ok=True)
 
@@ -309,21 +312,39 @@ def export_comp_to_cache(source_node, start_frame: int, end_frame: int,
 
     # Create temporary Write node
     write = nuke.nodes.Write()
+    matte = None
+    full_frame = None
     try:
-        write.setInput(0, source_node)
+        if is_hint:
+            # OpenCV cannot decode an EXR containing only an A channel.
+            # Write the matte as linear gray RGB for the model's hint reader.
+            matte = nuke.nodes.Shuffle(inputs=[source_node])
+            for channel in ("red", "green", "blue"):
+                matte[channel].setValue("alpha")
+            write["raw"].setValue(True)
+        # OpenCV reads the EXR data window. Keep it aligned to the display
+        # window instead of letting Nuke write the input's cropped bounds.
+        fmt = source_node.format()
+        full_frame = nuke.nodes.Crop(inputs=[matte if matte is not None else source_node])
+        full_frame["box"].fromScript(f"{fmt.x()} {fmt.y()} {fmt.r()} {fmt.t()}")
+        full_frame["crop"].setValue(True)
+        full_frame["intersect"].setValue(False)
+        write.setInput(0, full_frame)
         write["file"].setValue(str(file_pattern).replace("\\", "/"))
         write["file_type"].setValue("exr")
         write["datatype"].setValue("16 bit half")
         write["compression"].setValue("Zip (1 scanline)")
-        if is_hint:
-            write["channels"].setValue("alpha")
-        else:
-            write["channels"].setValue("rgb")
+        write["autocrop"].setValue(False)
+        write["channels"].setValue("rgb")
 
         # Execute render
         nuke.execute(write, start_frame, end_frame)
     finally:
         nuke.delete(write)
+        if full_frame is not None:
+            nuke.delete(full_frame)
+        if matte is not None:
+            nuke.delete(matte)
 
     return target_folder
 

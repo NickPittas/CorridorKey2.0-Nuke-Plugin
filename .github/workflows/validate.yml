@@ -6,13 +6,19 @@ on:
 
 jobs:
   validate:
-    runs-on: windows-latest
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - name: Compile Python sources
-        run: python -m compileall -q corridor_key_plugin tests build_msi.py package_dist.py legal_files.py
+        run: python -m compileall -q corridor_key_plugin tests install.py install_to_nuke.py uninstall.py check_env.py build_msi.py package_dist.py legal_files.py
       - name: Run bridge regression tests
-        run: python -m unittest -v tests.test_hint_input
+        run: python -m unittest discover -v -s tests
+      - name: Check Linux installer syntax
+        if: runner.os == 'Linux'
+        run: bash -n install.sh

@@ -14,27 +14,20 @@ import sys
 import tempfile
 from pathlib import Path
 
-# Fix Windows WinError 1114 DLL conflicts by stripping Nuke DLLs and prioritizing torch/lib
-import ctypes
-venv_root = Path(sys.executable).parent.parent
-torch_lib = str((venv_root / "Lib" / "site-packages" / "torch" / "lib").resolve())
+# Prioritize Torch DLLs when the backend is launched on Windows.
+if os.name == "nt":
+    import ctypes
 
-# Strip any Nuke directory from PATH to avoid loading incompatible c10_cuda / libiomp5md
-clean_paths = [p for p in os.environ.get("PATH", "").split(os.pathsep) if "nuke" not in p.lower() and p.strip()]
-os.environ["PATH"] = torch_lib + os.pathsep + os.pathsep.join(clean_paths)
-
-if os.path.exists(torch_lib):
-    if hasattr(os, "add_dll_directory"):
+    venv_bin = Path(sys.executable).parent
+    torch_lib = venv_bin.parent / "Lib" / "site-packages" / "torch" / "lib"
+    if torch_lib.is_dir():
         try:
-            os.add_dll_directory(torch_lib)
-        except Exception:
+            torch_dll_directory = os.add_dll_directory(str(torch_lib))
+            ctypes.windll.kernel32.SetDllDirectoryW(str(torch_lib))
+        except OSError:
             pass
-    try:
-        ctypes.windll.kernel32.SetDllDirectoryW(torch_lib)
-    except Exception:
-        pass
+    os.environ["KMP_DUPLICATE_LIB_OK"] = "TRUE"
 
-os.environ["KMP_DUPLICATE_LIB_OK"] = "TRUE"
 os.environ["HF_HUB_OFFLINE"] = "1"
 os.environ["TRANSFORMERS_OFFLINE"] = "1"
 os.environ.setdefault("OPENCV_IO_ENABLE_OPENEXR", "1")
@@ -449,6 +442,7 @@ def main():
         else:
             ext = ".mov" if name == "cutout" else ".mp4"
             channels = 4 if name == "cutout" else 3
+            target_dir.mkdir(parents=True, exist_ok=True)
             wcfg = WriterConfig(ffmpeg_bin=resolve_ffmpeg_binary())
             writers[name] = ThreadedVideoWriter(
                 str(target_dir / f"{clip_name}_{name}{ext}"),
@@ -459,7 +453,7 @@ def main():
     initial_hint = None
     hint_video_path = None
     if args.hint_mode == "first_frame" and args.hint_path:
-        initial_hint = load_initial_hint_frame(args.hint_path, (H, W))
+        initial_hint = load_initial_hint_frame(args.hint_path, meta)
     elif args.hint_mode == "video" and args.hint_path:
         hint_video_path = args.hint_path
 

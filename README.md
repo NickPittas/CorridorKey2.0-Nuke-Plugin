@@ -1,6 +1,6 @@
 # CorridorKey 2.0 for Foundry Nuke
 
-Community-built Foundry Nuke integration for [CorridorKey 2.0](https://github.com/nikopueringer/CorridorKey2.0), with an interactive studio GUI and an automated Windows installer.
+Community-built Foundry Nuke integration for [CorridorKey 2.0](https://github.com/nikopueringer/CorridorKey2.0), with an interactive Studio GUI and Linux and Windows installers. The Linux port is based on [StricklyOne's v2.0.13 release](https://github.com/StricklyOne/CorridorKey2.0-Nuke-Plugin/tree/v2.0.13).
 
 > CorridorKey 2.0 and its model were designed and trained by **Zachary Harris**, in direct collaboration with **Niko Pueringer** and **Corridor Digital**.  
 > **GUI by Strickly0.** This integration is separate from Corridor Digital's official commercial plugins.
@@ -22,7 +22,7 @@ Community-built Foundry Nuke integration for [CorridorKey 2.0](https://github.co
 
 ## Requirements
 
-- Windows 10 or Windows 11, 64-bit.
+- x86-64 Linux with glibc 2.28 or newer, or 64-bit Windows 10 or Windows 11.
 - Foundry Nuke 13 or newer.
 - NVIDIA RTX GPU; 8 GB or more VRAM is recommended.
 - Approximately 12–15 GB of free disk space.
@@ -32,7 +32,21 @@ The installer downloads CorridorKey and its required model files from their orig
 
 ## Installation
 
-Download the latest release from the repository's **Releases** page.
+### Linux
+
+Run from the root of this checkout using your normal user account.
+
+```bash
+./install.sh
+```
+
+Setup uses system Python 3.12 with `venv` support or obtains Python 3.12 through `uv`. It creates an isolated CUDA 12.8 environment, downloads the upstream model weights, verifies the runtime, and registers the checkout in `~/.nuke/init.py`. Use a current NVIDIA driver with CUDA 12.8 support. Nuke uses its bundled Qt bindings. Preview video export uses system FFmpeg when available and installs a portable fallback otherwise.
+
+Restart Nuke and open **CorridorKey 2.0** from the Tab menu. Keep the checkout in place after installation. Use `./install.sh --check` to diagnose the system and inference environment. Run `python3 uninstall.py` from the checkout to unregister the plugin.
+
+### Windows
+
+Download the latest Windows release from the upstream repository's **Releases** page.
 
 ### MSI — recommended
 
@@ -65,10 +79,10 @@ A connected Hint stream is detected automatically and evaluated over the selecte
 
 ## Troubleshooting
 
-- Run `check_env.bat` to inspect Python, PyTorch, CUDA and GPU availability.
+- Run `./install.sh --check` on Linux or `check_env.bat` on Windows to inspect Python, PyTorch, CUDA and GPU availability.
 - RTX 50-series GPUs require the CUDA 12.8 PyTorch build selected by the current installer.
-- If setup was interrupted, run `install.bat` again. The installer validates and repairs stale environments.
-- Full installation details are available in [README_INSTALL.md](README_INSTALL.md).
+- If setup was interrupted, rerun the installer for your platform. It validates and repairs stale environments.
+- See the Windows installation guide for MSI and ZIP details. [README_INSTALL.md](README_INSTALL.md)
 
 ## Building release packages
 

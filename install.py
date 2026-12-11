@@ -148,6 +148,10 @@ def check_python() -> bool:
 
     supported_version = v[:2] == (3, 12)
     if not is_64bit or not supported_version:
+        if sys.platform == "linux":
+            err("Setup requires 64-bit Python 3.12. Run ./install.sh or use python3.12 install.py.")
+            return False
+
         if not is_64bit:
             warn(f"Current Python is 32-bit ({arch})! PyTorch CUDA requires 64-bit Python.")
         else:
@@ -167,7 +171,7 @@ def check_python() -> bool:
     return True
 
 
-def check_gpu() -> bool:
+def check_gpu(unattended: bool = False) -> bool:
     try:
         out = subprocess.check_output(
             ["nvidia-smi", "--query-gpu=name,memory.total", "--format=csv,noheader"],
@@ -182,6 +186,8 @@ def check_gpu() -> bool:
 
     warn("nvidia-smi not found or no NVIDIA GPU detected.")
     warn("CorridorKey 2.0 requires an NVIDIA RTX GPU with CUDA support for inference.")
+    if unattended:
+        return False
     response = input("    Do you want to continue installation anyway? [y/N]: ").strip().lower()
     return response == "y"
 
@@ -226,9 +232,12 @@ def clone_or_download_repo(target_dir: Path) -> bool:
     repo_url = "https://github.com/nikopueringer/CorridorKey2.0.git"
     zip_url = "https://github.com/nikopueringer/CorridorKey2.0/archive/refs/heads/master.zip"
 
-    if (target_dir / "corridorkey").exists() and (target_dir / "infer.py").exists():
+    if (target_dir / "corridorkey").is_dir() and (target_dir / "infer.py").is_file():
         ok(f"CorridorKey 2.0 already present at {target_dir}")
         return True
+    if target_dir.exists() and (not target_dir.is_dir() or any(target_dir.iterdir())):
+        err(f"{target_dir} is not an empty directory or a CorridorKey 2.0 checkout. Use --dest.")
+        return False
 
     target_dir.parent.mkdir(parents=True, exist_ok=True)
 
@@ -245,22 +254,20 @@ def clone_or_download_repo(target_dir: Path) -> bool:
 
     # 2. Fallback to direct zip download from GitHub
     info("Downloading CorridorKey 2.0 master zip archive from GitHub...")
-    temp_zip = Path(tempfile.gettempdir()) / "CorridorKey2.0-master.zip"
     try:
-        download_file_with_progress(zip_url, temp_zip)
-        info("Extracting archive...")
-        with zipfile.ZipFile(temp_zip, "r") as z:
-            # GitHub zips have root folder "CorridorKey2.0-master"
-            extract_dir = Path(tempfile.mkdtemp())
-            z.extractall(extract_dir)
-            extracted_root = next(extract_dir.glob("CorridorKey2.0*"), extract_dir)
+        with tempfile.TemporaryDirectory(dir=target_dir.parent) as temp_dir:
+            staging = Path(temp_dir)
+            temp_zip = staging / "CorridorKey2.0-master.zip"
+            download_file_with_progress(zip_url, temp_zip)
+            info("Extracting archive...")
+            with zipfile.ZipFile(temp_zip) as archive:
+                archive.extractall(staging)
+            extracted_root = staging / "CorridorKey2.0-master"
+            if not (extracted_root / "infer.py").is_file():
+                raise RuntimeError("The downloaded archive is missing infer.py.")
             if target_dir.exists():
-                shutil.rmtree(target_dir, ignore_errors=True)
-            shutil.move(str(extracted_root), str(target_dir))
-            shutil.rmtree(extract_dir, ignore_errors=True)
-
-        if temp_zip.exists():
-            temp_zip.unlink()
+                target_dir.rmdir()
+            extracted_root.rename(target_dir)
 
         ok(f"Successfully extracted CorridorKey 2.0 to {target_dir}")
         return True
@@ -316,9 +323,12 @@ def setup_venv(corridorkey_dir: Path) -> Path:
         ok(f"Found existing virtual environment at {venv_dir}")
 
     # Upgrade pip and packaging tools
+    tools = ["pip", "wheel"]
+    if os.name == "nt":
+        tools.append("setuptools")
     info("Upgrading pip and wheel in venv...")
     try:
-        subprocess.run([str(venv_py), "-m", "pip", "install", "--upgrade", "pip", "wheel", "setuptools"],
+        subprocess.run([str(venv_py), "-m", "pip", "install", "--upgrade", *tools],
                        check=True, stdout=subprocess.DEVNULL)
         ok("pip up-to-date.")
     except Exception as e:
@@ -388,10 +398,10 @@ def install_dependencies(venv_py: Path, corridorkey_dir: Path):
         ["torch", "torchvision", "--upgrade", "--index-url", "https://download.pytorch.org/whl/cu124", "--no-cache-dir"],
         ["torch", "torchvision", "--upgrade", "--index-url", "https://download.pytorch.org/whl/cu121", "--no-cache-dir"],
     ]
+    if sys.platform == "linux":
+        torch_options = [torch_options[0]]
 
     installed_torch = False
-    last_error = ""
-
     for opt in torch_options:
         opt_desc = " ".join(opt)
         try:
@@ -404,9 +414,7 @@ def install_dependencies(venv_py: Path, corridorkey_dir: Path):
             ok("PyTorch installed and CUDA kernel execution verified.")
             break
         except (subprocess.CalledProcessError, RuntimeError) as e:
-            last_error = str(e)
             warn(f"PyTorch configuration failed validation: {e}")
-            warn("Trying next fallback configuration...")
 
     if not installed_torch:
         err("Failed to install CUDA-enabled PyTorch!")
@@ -415,11 +423,12 @@ def install_dependencies(venv_py: Path, corridorkey_dir: Path):
         print("  1. 32-bit Python: Verify that you installed 64-bit Python (AMD64).")
         print("  2. Python version: CorridorKey requires Python 3.12 x64.")
         print("  3. Network/Proxy: Verify internet connection to https://download.pytorch.org/whl/cu128/")
-        print("  4. Run 'check_env.bat' in the plugin folder for detailed system diagnostics.")
+        diagnostic = "check_env.bat" if os.name == "nt" else "./install.sh --check"
+        print(f"  4. Run '{diagnostic}' in the plugin folder for detailed system diagnostics.")
         print()
         raise RuntimeError("Failed to install CUDA-enabled PyTorch. See diagnostics above.")
 
-    # NumPy, OpenCV and SciPy publish Windows wheels for the supported Python
+    # NumPy, OpenCV and SciPy publish wheels for the supported Python
     # versions.  Some machines have a global pip configuration that prefers
     # source distributions; that makes pip invoke a C/C++ compiler and fails
     # on a clean artist workstation.  Explicitly require wheels and install
@@ -446,17 +455,17 @@ def install_dependencies(venv_py: Path, corridorkey_dir: Path):
     req_file = corridorkey_dir / "requirements.txt"
     if req_file.exists():
         info(f"Installing requirements from {req_file.name}...")
-        # Convert GitHub VCS requirements to immutable archive URLs.  This
-        # preserves the pinned commit while avoiding a hard dependency on the
-        # git executable, which is commonly absent on clean artist machines.
+        # Archive URLs preserve the pinned commit when Git is unavailable.
         temp_fd, temp_name = tempfile.mkstemp(prefix="corridorkey-requirements-", suffix=".txt")
         os.close(temp_fd)
         normalized_req = Path(temp_name)
         try:
-            normalized_req.write_text(
-                normalize_requirements_for_no_git(req_file.read_text(encoding="utf-8")),
-                encoding="utf-8",
-            )
+            requirements = req_file.read_text(encoding="utf-8")
+            if sys.platform == "linux":
+                requirements = requirements.replace("opencv-python>=", "opencv-python-headless>=")
+            if os.name == "nt" or not shutil.which("git"):
+                requirements = normalize_requirements_for_no_git(requirements)
+            normalized_req.write_text(requirements, encoding="utf-8")
             subprocess.run(
                 [str(venv_py), "-m", "pip", "install"]
                 + binary_pypi_args
@@ -468,9 +477,16 @@ def install_dependencies(venv_py: Path, corridorkey_dir: Path):
         ok("CorridorKey requirements installed.")
 
     # Install PySide6
-    info("Installing PySide6 GUI framework...")
-    subprocess.run([str(venv_py), "-m", "pip", "install", "PySide6"], check=True, stdout=subprocess.DEVNULL)
-    ok("PySide6 installed.")
+    if os.name == "nt":
+        info("Installing PySide6 GUI framework...")
+        subprocess.run([str(venv_py), "-m", "pip", "install", "PySide6"], check=True, stdout=subprocess.DEVNULL)
+        ok("PySide6 installed.")
+
+    if sys.platform == "linux":
+        if not shutil.which("ffmpeg"):
+            info("Installing portable FFmpeg (imageio-ffmpeg)...")
+            subprocess.run([str(venv_py), "-m", "pip", "install", "imageio-ffmpeg"], check=True)
+        return
 
     # Install portable FFmpeg (imageio-ffmpeg) for video export support
     info("Installing portable FFmpeg (imageio-ffmpeg)...")
@@ -492,9 +508,8 @@ def install_dependencies(venv_py: Path, corridorkey_dir: Path):
 # -----------------------------------------------------------------------------
 def download_weights(venv_py: Path, corridorkey_dir: Path):
     weights_script = corridorkey_dir / "scripts" / "download_weights.py"
-    if not weights_script.exists():
-        warn(f"download_weights.py not found at {weights_script}. Skipping automated download.")
-        return
+    if not weights_script.is_file():
+        raise FileNotFoundError(f"Model downloader not found at {weights_script}")
 
     info("Downloading model weights from HuggingFace (about 5 GB)...")
     info("Included models: CorridorKey v2, NVIDIA C-RADIOv4, Microsoft MoGe-2, DeepMind RVM.")
@@ -508,7 +523,7 @@ def download_weights(venv_py: Path, corridorkey_dir: Path):
 def register_in_nuke(plugin_dir: Path, corridorkey_dir: Path, venv_py: Path):
     plugin_dir = plugin_dir.resolve()
     corridorkey_dir = corridorkey_dir.resolve()
-    venv_py = venv_py.resolve()
+    venv_py = venv_py.absolute()
 
     # 1. Write local config file so plugin always knows where CorridorKey lives
     config_file = plugin_dir / "corridorkey_config.json"
@@ -522,38 +537,15 @@ def register_in_nuke(plugin_dir: Path, corridorkey_dir: Path, venv_py: Path):
         json.dump(cfg_data, f, indent=2)
     ok(f"Saved local plugin configuration to {config_file.name}")
 
-    # 2. Add plugin path to ~/.nuke/init.py
-    nuke_user_dir = Path.home() / ".nuke"
-    nuke_user_dir.mkdir(parents=True, exist_ok=True)
-    init_py = nuke_user_dir / "init.py"
+    from install_to_nuke import install
 
-    posix_path = plugin_dir.as_posix()
-    entry_marker = "# --- CorridorKey 2.0 Plugin ---"
-    entry_line = f'nuke.pluginAddPath(r"{posix_path}")\n'
-
-    content = ""
-    if init_py.exists():
-        with open(init_py, "r", encoding="utf-8") as f:
-            content = f.read()
-
-    if posix_path in content:
-        ok(f"Plugin path is already registered in {init_py}")
-    else:
-        # Backup before modifying
-        backup = nuke_user_dir / "init.py.bak"
-        if init_py.exists():
-            shutil.copy2(init_py, backup)
-            info(f"Created backup of existing init.py at {backup.name}")
-
-        with open(init_py, "a", encoding="utf-8") as f:
-            f.write(f"\n{entry_marker}\n{entry_line}\n")
-        ok(f"Registered plugin in {init_py}")
+    install(plugin_dir)
 
 
 # -----------------------------------------------------------------------------
 # Smoke Test
 # -----------------------------------------------------------------------------
-def verify_installation(venv_py: Path, corridorkey_dir: Path) -> bool:
+def verify_installation(venv_py: Path, corridorkey_dir: Path, *, check_weights: bool = True) -> bool:
     info("Running verification smoke test...")
     test_code = (
         "import torch; "
@@ -561,15 +553,18 @@ def verify_installation(venv_py: Path, corridorkey_dir: Path) -> bool:
         "x = torch.arange(1024, dtype=torch.float32, device='cuda'); "
         "value = x.square().sum().item(); "
         "torch.cuda.synchronize(); "
+        "import sys; "
         "from corridorkey.runtime import RuntimePaths, load_model; "
-        f"paths = RuntimePaths.from_package(r'{corridorkey_dir}'); "
-        "paths.validate(); "
         "print('CUDA Device:', torch.cuda.get_device_name(0)); "
         "print('Compute Capability:', torch.cuda.get_device_capability(0)); "
         "print('CUDA Kernel Test:', value); "
-        "print('Weights verified successfully.')"
     )
-    res = subprocess.run([str(venv_py), "-c", test_code], capture_output=True, text=True)
+    if check_weights:
+        test_code += "RuntimePaths.from_package(sys.argv[1]).validate(); print('Model assets found.')"
+    res = subprocess.run(
+        [str(venv_py), "-c", test_code, str(corridorkey_dir)],
+        cwd=corridorkey_dir, capture_output=True, text=True,
+    )
     if res.returncode == 0:
         for line in res.stdout.strip().splitlines():
             ok(line)
@@ -615,7 +610,7 @@ def main():
     step(1, total_steps, "Checking System & Hardware Prerequisites")
     if not check_python():
         sys.exit(1)
-    if not check_gpu() and not args.unattended:
+    if not check_gpu(args.unattended):
         sys.exit(1)
 
     # Confirm installation path if interactive
@@ -649,10 +644,11 @@ def main():
     else:
         info("Skipped model weights download (--skip-weights passed).")
 
-    # 6. Register with Nuke & Verify
-    step(6, total_steps, "Registering Plugin in Foundry Nuke (~/.nuke/init.py)")
+    # 6. Verify before registering with Nuke
+    step(6, total_steps, "Verifying and Registering Plugin in Foundry Nuke (~/.nuke/init.py)")
+    if not verify_installation(venv_py, corridorkey_dir, check_weights=not args.skip_weights):
+        sys.exit(1)
     register_in_nuke(plugin_dir, corridorkey_dir, venv_py)
-    verify_installation(venv_py, corridorkey_dir)
 
     # Finished!
     print(f"""

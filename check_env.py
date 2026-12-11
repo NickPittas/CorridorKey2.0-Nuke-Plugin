@@ -10,6 +10,7 @@ import platform
 import subprocess
 import sys
 import urllib.request
+from pathlib import Path
 
 
 def run_diagnostics():
@@ -33,16 +34,15 @@ def run_diagnostics():
         print()
         print("  [!] CRITICAL ERROR: Your Python is 32-bit!")
         print("      PyTorch CUDA wheels only exist for 64-bit Python (AMD64).")
-        print("      Please install 64-bit Python 3.12 from:")
-        print("      https://www.python.org/downloads/windows/")
-        print("      (Make sure to choose 'Windows installer (64-bit)'!)")
+        print("      Install a 64-bit build of Python 3.12.")
         print()
 
     if sys.version_info[:2] != (3, 12):
         print()
         print(f"  [!] INCOMPATIBLE PYTHON VERSION: {py_ver}")
         print("      CorridorKey requires Python 3.12 x64.")
-        print("      Run install.bat to download the supported portable Python automatically.")
+        launcher = "install.bat" if os.name == "nt" else "./install.sh"
+        print(f"      Run {launcher} to set up a supported interpreter.")
         print()
 
     # 3. GPU Detection
@@ -90,15 +90,25 @@ def run_diagnostics():
         except Exception:
             print("  [-] FFmpeg not detected in PATH (auto-installed into venv via imageio-ffmpeg upon setup).")
 
-    # 6. Installed Python Versions via py launcher (if available)
-    print()
-    print("[*] Detected System Python Installations (via py launcher):")
-    try:
-        out = subprocess.check_output(["py", "-0p"], text=True, stderr=subprocess.DEVNULL)
-        for line in out.strip().splitlines():
-            print(f"      {line}")
-    except Exception:
-        print("      'py' launcher not available in PATH.")
+    if sys.platform == "linux":
+        from corridor_key_plugin.core.config import get_python_executable
+        from install import verify_cuda_runtime
+
+        print("\n[*] Checking the configured inference environment...")
+        try:
+            backend_python = Path(get_python_executable())
+            print(f"      {backend_python}")
+            print(verify_cuda_runtime(backend_python))
+        except (OSError, RuntimeError) as e:
+            print(f"  [!] {e}")
+    elif os.name == "nt":
+        print("\n[*] Detected System Python Installations (via py launcher):")
+        try:
+            out = subprocess.check_output(["py", "-0p"], text=True, stderr=subprocess.DEVNULL)
+            for line in out.strip().splitlines():
+                print(f"      {line}")
+        except (OSError, subprocess.SubprocessError):
+            print("      'py' launcher not available in PATH.")
 
     print()
     print("=" * 70)

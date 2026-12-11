@@ -55,7 +55,8 @@ def get_corridorkey_root() -> Path:
 
     raise FileNotFoundError(
         "CorridorKey 2.0 repository not found!\n"
-        "Please run install.bat / install.py or set the CORRIDORKEY_ROOT environment variable."
+        f"Run {'install.bat' if os.name == 'nt' else './install.sh'} "
+        "or set the CORRIDORKEY_ROOT environment variable."
     )
 
 
@@ -63,22 +64,24 @@ def get_python_executable() -> str:
     """Return the Python executable inside CorridorKey's venv."""
     cfg = _load_plugin_config()
     cfg_py = cfg.get("python_executable")
-    if cfg_py and Path(cfg_py).exists():
-        return str(Path(cfg_py).resolve())
+    if cfg_py and Path(cfg_py).is_file():
+        return str(Path(cfg_py).absolute())
 
     env_py = os.environ.get("CORRIDORKEY_PYTHON")
-    if env_py and Path(env_py).exists():
-        return str(Path(env_py).resolve())
+    if env_py and Path(env_py).is_file():
+        return str(Path(env_py).absolute())
 
-    try:
-        root = get_corridorkey_root()
-        for venv_name in ("venv", "corridorkey-venv", ".venv"):
-            venv_py = root / venv_name / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
-            if venv_py.exists():
-                return str(venv_py.resolve())
-    except Exception:
-        pass
+    root = get_corridorkey_root()
+    for venv_name in ("venv", "corridorkey-venv", ".venv"):
+        venv_py = root / venv_name / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+        if venv_py.is_file():
+            return str(venv_py)
 
+    if sys.platform == "linux":
+        raise FileNotFoundError(
+            "CorridorKey's Python environment is missing. Run ./install.sh "
+            "or set CORRIDORKEY_PYTHON to the backend Python executable."
+        )
     return sys.executable
 
 

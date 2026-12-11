@@ -6,7 +6,7 @@ from __future__ import annotations
 import json
 import os
 import subprocess
-import threading
+import sys
 from pathlib import Path
 from typing import Dict, Any, Optional
 
@@ -33,11 +33,15 @@ class InferenceWorker(QtCore.QObject):
 
     def run(self):
         """Execute the backend script via CorridorKey's venv python."""
-        python_exe = get_python_executable()
+        try:
+            python_exe = get_python_executable()
+            corridorkey_root = get_corridorkey_root()
+        except OSError as e:
+            self.finished_signal.emit(False, "", str(e))
+            return
         backend_script = (
             Path(__file__).resolve().parent.parent / "backend" / "run_inference_nuke.py"
         )
-        corridorkey_root = get_corridorkey_root()
 
         cmd = [
             python_exe,
@@ -87,43 +91,24 @@ class InferenceWorker(QtCore.QObject):
         error_lines = []
 
         try:
-            # Build clean environment isolating subprocess from Nuke's conflicting DLLs & Python
+            # Keep Nuke's Python packages and native libraries out of the worker.
             env = os.environ.copy()
             env["PYTHONUNBUFFERED"] = "1"
-            env["KMP_DUPLICATE_LIB_OK"] = "TRUE"
-
-            # 1. Clean PYTHONPATH and PYTHONHOME so Nuke's python packages don't leak
-            for var in ("PYTHONPATH", "PYTHONHOME", "NUKE_PATH"):
+            for var in ("PYTHONPATH", "PYTHONHOME", "NUKE_PATH", "PYTHONUSERBASE"):
                 env.pop(var, None)
+            env["PYTHONNOUSERSITE"] = "1"
 
-            # 2. Filter out Nuke directories from PATH to avoid c10.dll / libiomp5md.dll WinError 1114 clashes
-            clean_paths = []
-            for p in env.get("PATH", "").split(os.pathsep):
-                if not p.strip():
-                    continue
-                p_norm = os.path.normpath(p).lower()
-                if "nuke" not in p_norm:
-                    clean_paths.append(p)
-
-            # 3. Prepend CorridorKey venv Scripts and torch\lib
-            venv_root = Path(python_exe).parent.parent
-            torch_lib = venv_root / "Lib" / "site-packages" / "torch" / "lib"
-            venv_scripts = Path(python_exe).parent
-
-            priority_paths = [str(venv_scripts)]
-            if torch_lib.exists():
-                priority_paths.append(str(torch_lib))
-
-            # Prepend imageio-ffmpeg binary location if present
-            try:
-                import imageio_ffmpeg
-                ffmpeg_bin_dir = Path(imageio_ffmpeg.get_ffmpeg_exe()).parent
-                if ffmpeg_bin_dir.exists() and str(ffmpeg_bin_dir) not in priority_paths:
-                    priority_paths.append(str(ffmpeg_bin_dir))
-            except Exception:
-                pass
-
-            env["PATH"] = os.pathsep.join(priority_paths + clean_paths)
+            paths = [path for path in env.get("PATH", os.defpath).split(os.pathsep) if path]
+            venv_bin = Path(python_exe).parent
+            if sys.platform == "linux":
+                for var in ("LD_LIBRARY_PATH", "LD_PRELOAD", "QT_PLUGIN_PATH", "QT_QPA_PLATFORM_PLUGIN_PATH"):
+                    env.pop(var, None)
+            elif os.name == "nt":
+                paths = [path for path in paths if "nuke" not in os.path.normpath(path).lower()]
+                torch_lib = venv_bin.parent / "Lib" / "site-packages" / "torch" / "lib"
+                if torch_lib.is_dir():
+                    paths.insert(0, str(torch_lib))
+            env["PATH"] = os.pathsep.join([str(venv_bin), *paths])
 
             self._process = subprocess.Popen(
                 cmd,

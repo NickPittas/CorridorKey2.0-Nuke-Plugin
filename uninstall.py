@@ -5,9 +5,10 @@ Removes CorridorKey plugin path registration from ~/.nuke/init.py.
 """
 from __future__ import annotations
 
-import os
 import shutil
 from pathlib import Path
+
+from install_to_nuke import MARKER, registration_lines
 
 
 def uninstall():
@@ -18,30 +19,19 @@ def uninstall():
     nuke_user_dir = Path.home() / ".nuke"
     init_py = nuke_user_dir / "init.py"
 
-    if not init_py.exists():
-        print(f"[INFO] No Nuke init.py found at {init_py}. Nothing to remove.")
-        return
-
-    with open(init_py, "r", encoding="utf-8") as f:
-        lines = f.readlines()
-
     plugin_dir = Path(__file__).resolve().parent
-    posix_path = plugin_dir.as_posix()
+    entries = registration_lines(plugin_dir)
+    lines = init_py.read_text(encoding="utf-8").splitlines(keepends=True) if init_py.exists() else []
 
     new_lines = []
     removed_count = 0
-    skip_next_empty = False
-
     for line in lines:
-        if "CorridorKey" in line or posix_path in line:
+        if line.rstrip("\r\n") in entries:
             removed_count += 1
-            skip_next_empty = True
-            continue
-        if skip_next_empty and line.strip() == "":
-            skip_next_empty = False
-            continue
-        skip_next_empty = False
-        new_lines.append(line)
+            if new_lines and new_lines[-1].strip() == MARKER:
+                new_lines.pop()
+        else:
+            new_lines.append(line)
 
     if removed_count > 0:
         backup = nuke_user_dir / "init.py.bak_before_ck_uninstall"
